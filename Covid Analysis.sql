@@ -64,17 +64,29 @@ ORDER BY
     [PercentPopulationInfected] DESC;
 
 -- ==========================================================================
--- 4. Highest Death Count per Continent
--- Ranks continents by total COVID deaths
+-- 4. Total Death Count per Continent
+-- total_deaths is cumulative, so take each country's maximum first, then sum
+-- the countries in each continent
 -- ==========================================================================
 
+WITH CountryDeaths AS
+(
+    SELECT
+        [continent],
+        [location],
+        MAX(CAST([total_deaths] AS BIGINT)) AS CountryDeathCount
+    FROM
+        [dbo].[covid-Deaths]
+    WHERE
+        [continent] IS NOT NULL
+    GROUP BY
+        [continent], [location]
+)
 SELECT
     [continent],
-    MAX([total_deaths]) AS TotalDeathCount
+    SUM(CountryDeathCount) AS TotalDeathCount
 FROM
-    [dbo].[covid-Deaths]
-WHERE
-    [continent] IS NOT NULL
+    CountryDeaths
 GROUP BY
     [continent]
 ORDER BY
@@ -98,11 +110,11 @@ ORDER BY
 
 -- ==========================================================================
 -- 6. Rolling Vaccination Count Using CTE
--- Calculates a running total of vaccinations per country and the
--- percentage of the population vaccinated over time
+-- Calculates a running total of vaccine doses per country and doses per 100
+-- people. new_vaccinations counts doses, not people, so this can exceed 100
 -- ==========================================================================
 
-WITH PopvsVac ([continent], [location], [date], [population], [new_vaccinations], RollingPeopleVaccinated, VaccinationPercentage) AS
+WITH PopvsVac ([continent], [location], [date], [population], [new_vaccinations], RollingVaccinationDoses, DosesPer100People) AS
 (
     SELECT
         cd.[continent],
@@ -110,8 +122,8 @@ WITH PopvsVac ([continent], [location], [date], [population], [new_vaccinations]
         cd.[date],
         cd.[population],
         vac.[new_vaccinations],
-        SUM(vac.[new_vaccinations]) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) AS RollingPeopleVaccinated,
-        (SUM(vac.[new_vaccinations]) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) * 100.0 / cd.[population]) AS VaccinationPercentage
+        SUM(vac.[new_vaccinations]) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) AS RollingVaccinationDoses,
+        (SUM(vac.[new_vaccinations]) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) * 100.0 / cd.[population]) AS DosesPer100People
     FROM
         [dbo].[covid-Deaths] AS cd
     JOIN
@@ -138,8 +150,8 @@ CREATE TABLE #PercentPopulationsVaccinated(
     [date] DATETIME,
     [population] NUMERIC(18, 0),
     [new_vaccinations] NUMERIC(18, 0),
-    [RollingPeopleVaccinated] NUMERIC(18, 2),
-    [VaccinationPercentage] NUMERIC(18, 2)
+    [RollingVaccinationDoses] NUMERIC(18, 2),
+    [DosesPer100People] NUMERIC(18, 2)
 );
 
 INSERT INTO #PercentPopulationsVaccinated (
@@ -148,8 +160,8 @@ INSERT INTO #PercentPopulationsVaccinated (
     [date],
     [population],
     [new_vaccinations],
-    [RollingPeopleVaccinated],
-    [VaccinationPercentage]
+    [RollingVaccinationDoses],
+    [DosesPer100People]
 )
 SELECT
     cd.[continent],
@@ -157,8 +169,8 @@ SELECT
     cd.[date],
     cd.[population],
     vac.[new_vaccinations],
-    SUM(ISNULL(vac.[new_vaccinations], 0)) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) AS RollingPeopleVaccinated,
-    (SUM(ISNULL(vac.[new_vaccinations], 0)) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) * 100.0 / cd.[population]) AS VaccinationPercentage
+    SUM(ISNULL(vac.[new_vaccinations], 0)) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) AS RollingVaccinationDoses,
+    (SUM(ISNULL(vac.[new_vaccinations], 0)) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) * 100.0 / cd.[population]) AS DosesPer100People
 FROM
     [dbo].[covid-Deaths] AS cd
 JOIN
@@ -183,8 +195,8 @@ SELECT
     cd.[date],
     cd.[population],
     vac.[new_vaccinations],
-    SUM(ISNULL(vac.[new_vaccinations], 0)) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) AS RollingPeopleVaccinated,
-    (SUM(ISNULL(vac.[new_vaccinations], 0)) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) * 100.0 / cd.[population]) AS VaccinationPercentage
+    SUM(ISNULL(vac.[new_vaccinations], 0)) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) AS RollingVaccinationDoses,
+    (SUM(ISNULL(vac.[new_vaccinations], 0)) OVER (PARTITION BY cd.[location] ORDER BY cd.[date]) * 100.0 / cd.[population]) AS DosesPer100People
 FROM
     [dbo].[covid-Deaths] AS cd
 JOIN
