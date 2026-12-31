@@ -21,9 +21,9 @@ Exploratory analysis of global COVID-19 data examining infection rates, death pe
 **Key Analyses:**
 - Death percentage by country (total deaths vs. total cases)
 - Population infection rates by country
-- Highest death counts by continent
+- Total death counts by continent, summed from each country's maximum
 - Global death percentage trends
-- Rolling vaccination counts with population percentage using CTEs and temp tables
+- Rolling vaccine doses and doses per 100 people using CTEs and temp tables
 
 ---
 
